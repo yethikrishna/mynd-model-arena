@@ -1,0 +1,32 @@
+{
+  "name": "@mynd-arena/frontend",
+  "version": "1.0.0",
+  "scripts": {
+    "dev": "vite dev",
+    "build": "vite build",
+    "preview": "vite preview",
+    "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
+    "check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
+    "lint": "eslint ."
+  },
+  "dependencies": {
+    "@mynd-arena/shared": "^1.0.0",
+    "chart.js": "^4.4.1",
+    "socket.io-client": "^4.7.4"
+  },
+  "devDependencies": {
+    "@sveltejs/adapter-node": "^4.0.1",
+    "@sveltejs/kit": "^2.5.0",
+    "@sveltejs/vite-plugin-svelte": "^3.0.2",
+    "autoprefixer": "^10.4.17",
+    "postcss": "^8.4.33",
+    "tailwindcss": "^3.4.1",
+    "svelte": "^4.2.10",
+    "svelte-check": "^3.6.3",
+    "typescript": "^5.3.3",
+    "vite": "^5.0.12",
+    "eslint": "^8.56.0",
+    "eslint-plugin-svelte": "^2.35.1"
+  },
+  "type": "module"
+}

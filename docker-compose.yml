@@ -1,0 +1,122 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: mynd-arena-postgres
+    environment:
+      POSTGRES_USER: ${DB_USER:-mynd}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-mynd123}
+      POSTGRES_DB: ${DB_NAME:-mynd_arena}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-mynd}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - mynd-network
+
+  timescaledb:
+    image: timescale/timescaledb:latest-pg16
+    container_name: mynd-arena-timescaledb
+    environment:
+      POSTGRES_USER: ${TSDB_USER:-mynd}
+      POSTGRES_PASSWORD: ${TSDB_PASSWORD:-mynd123}
+      POSTGRES_DB: ${TSDB_NAME:-mynd_arena_ts}
+    ports:
+      - "5433:5432"
+    volumes:
+      - timescaledb_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${TSDB_USER:-mynd}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - mynd-network
+
+  redis:
+    image: redis:7-alpine
+    container_name: mynd-arena-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    networks:
+      - mynd-network
+
+  backend:
+    build:
+      context: .
+      dockerfile: ./docker/backend/Dockerfile
+    container_name: mynd-arena-backend
+    environment:
+      NODE_ENV: ${NODE_ENV:-production}
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_USER: ${DB_USER:-mynd}
+      DB_PASSWORD: ${DB_PASSWORD:-mynd123}
+      DB_NAME: ${DB_NAME:-mynd_arena}
+      TSDB_HOST: timescaledb
+      TSDB_PORT: 5432
+      TSDB_USER: ${TSDB_USER:-mynd}
+      TSDB_PASSWORD: ${TSDB_PASSWORD:-mynd123}
+      TSDB_NAME: ${TSDB_NAME:-mynd_arena_ts}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      JWT_SECRET: ${JWT_SECRET:-mynd-super-secret-jwt-key-change-in-production}
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-sk_test_placeholder}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-whsec_placeholder}
+    ports:
+      - "3001:3001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      timescaledb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - ./packages/backend:/app/packages/backend
+      - ./packages/shared:/app/packages/shared
+    networks:
+      - mynd-network
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: .
+      dockerfile: ./docker/frontend/Dockerfile
+    container_name: mynd-arena-frontend
+    environment:
+      NODE_ENV: ${NODE_ENV:-production}
+      PUBLIC_API_URL: ${PUBLIC_API_URL:-http://localhost:3001}
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+    volumes:
+      - ./packages/frontend:/app/packages/frontend
+      - ./packages/shared:/app/packages/shared
+    networks:
+      - mynd-network
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  timescaledb_data:
+  redis_data:
+
+networks:
+  mynd-network:
+    driver: bridge
